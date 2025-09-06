@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LFMWB Stakeholders Map – FINAL (Branded + All toggles v2)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+<link href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" rel="stylesheet"/>
+<link href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" rel="stylesheet"/>
+<style>
+  html, body, #map { height:100%; margin:0 }
+  .sidebar{position:absolute;top:10px;left:10px;z-index:1000;background:#fff;padding:10px 12px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:390px;font:14px/1.35 system-ui,Arial}
+  .sidebar h2{margin:0 0 6px;font-size:16px}
+  .group{margin:8px 0}
+  .group label{display:block;cursor:pointer}
+  .filters-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+  .pill{background:#f4f5f7;border-radius:999px;padding:4px 10px;font-size:12px}
+  .btn{padding:6px 10px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer}
+  .legend-row{display:flex;gap:10px;flex-wrap:wrap}
+  .legend-item{display:flex;align-items:center;gap:6px}
+  .svg-chip{width:18px;height:18px;display:inline-block}
+  .type-badge{display:inline-block;padding:2px 6px;border-radius:6px;background:#eef;color:#334;font-size:11px;margin-bottom:4px}
+  .popup img.thumb{width:240px;max-height:140px;object-fit:cover;border-radius:8px;display:block;margin:6px 0 8px}
+  .credit{position:absolute;right:10px;bottom:10px;z-index:999;background:#ffffffd8;padding:6px 8px;border-radius:8px;font:12px system-ui}
+  .attrib-logo{height:14px;vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="sidebar" id="sidebar">
+  <h2>LFMWB Stakeholders</h2>
+  <div class="filters-row">
+    <span class="pill" id="countTotal">0 orgs</span>
+    <button class="btn" id="btnStats">Open stats</button>
+  </div>
+
+  <div class="group" id="countrySection">
+    <strong>Filter by Country</strong>
+    <label style="margin:6px 0"><input type="checkbox" id="allCountries" checked> <b>All countries</b></label>
+    <div id="countryGroup"></div>
+  </div>
+
+  <div class="group" id="typeSection">
+    <strong>Filter by Stakeholder Type</strong>
+    <label style="margin:6px 0"><input type="checkbox" id="allTypes" checked> <b>All types</b></label>
+    <div id="typeGroup"></div>
+  </div>
+
+  <div class="group">
+    <strong>Network levels (icon shapes)</strong>
+    <div class="legend-row" id="legendRow"></div>
+  </div>
+
+  <div style="font-size:12px;color:#444;margin-top:6px">
+    Swiss Cantons markers at cantonal seats (Bellinzona, Sion, Chur). Markers are locked to the <b>main entrance</b> when known.  
+    Bracketed names [ … ] are from Annual Reports 2022–2024.
+  </div>
+</div>
+
+<div class="credit">© OSM, Esri | <b>LFMWB Project Evaluation</b></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+/* Map & basemaps (layers box only) */
+const map = L.map('map', { center:[42.9,20.9], zoom:5 });
+const baseLayers = {
+  osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap contributors'}),
+  terrain: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {maxZoom:18, attribution:'© Esri — World Topo Map'}),
+  sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'© Esri — World Imagery'})
+};
+baseLayers.osm.addTo(map);
+map.attributionControl.setPrefix(`<img class="attrib-logo" src="https://www.rfmc.mk/images/Logo_2007_New.png" alt="LFMWB logo"> Stakeholder Mapping`);
+L.control.layers({"Political (OSM)":baseLayers.osm,"Geophysical (Terrain)":baseLayers.terrain,"Satellite":baseLayers.sat},null,{collapsed:false,position:"topright"}).addTo(map);
+
+/* Data (same as προηγούμενο) */
+const data = [
+  { name:"Swiss Agency for Development and Cooperation (SDC)", website:"https://www.eda.admin.ch/eda/en/fdfa/fdfa/organisation-fdfa/directorates-divisions/sdc.html", address:"Freiburgstrasse 130, 3003 Bern, Switzerland", img:"https://upload.wikimedia.org/wikipedia/commons/6/6e/Swiss_Confederation_logo.svg", country:"Switzerland", type:"Donor", person:"—", role:"Donor", contribution:"Funding, oversight & strategic guidance (management committee).", coords:[46.9748,7.4584], entrance:[46.97472,7.45817], network_level:"International" },
+  { name:"Helvetas Swiss Intercooperation (HQ)", website:"https://www.helvetas.org/en/switzerland/who-we-are/contact", address:"Maulbeerstrasse 10, 3001 Bern, Switzerland", img:"https://www.helvetas.org/etc.clientlibs/helvetas/clientlibs/clientlib-base/resources/img/helvetas-logo.svg", country:"Switzerland", type:"Backstopping / INGO", person:"—", role:"Backstopping support to REA", contribution:"Technical advice on knowledge management, networking & capacity development.", coords:[46.94797,7.44079], entrance:[46.94807,7.44066], network_level:"International" },
+  { name:"BFH-HAFL – Bern University of Applied Sciences (Agri/Forest)", website:"https://www.bfh.ch/en/ueber-die-bfh/standorte-infrastruktur/standorte/zollikofen-laenggasse/", address:"Länggasse 85, 3052 Zollikofen, Switzerland", img:"https://www.bfh.ch/etc.clientlibs/bfh/clientlibs/clientlib-base/resources/img/logo-bfh.svg", country:"Switzerland", type:"University / Partner", person:"—", role:"Swiss-targeted activities & linkage", contribution:"Knowledge exchange; update of international stakeholder analysis.", coords:[46.9979,7.4565], entrance:[46.99802,7.45638], network_level:"International" },
+  { name:"Global Fire Monitoring Center (GFMC)", website:"https://gfmc.online/", address:"Freiburg University Campus, 79106 Freiburg, Germany", img:"https://gfmc.online/wp-content/uploads/2019/03/GFMC-Logo-Header.png", country:"Germany", type:"International Partner / Research", person:"—", role:"Global partner with core LFM expertise", contribution:"Scientific support; links to international agendas & the Fire Hub.", coords:[48.0004,7.8459], entrance:[48.00052,7.84573], network_level:"International" },
+  { name:"FOEN – Federal Office for the Environment (CH)", website:"https://www.bafu.admin.ch/bafu/en/home/office/contact-and-location-of-the-foen.html", address:"Ittigen / 3003 Bern, Switzerland", img:"https://www.bafu.admin.ch/bafu/en/_jcr_content/logo/image.imagespooler.png", country:"Switzerland", type:"Federal Agency", person:"—", role:"Info & warnings with cantons (CH)", contribution:"Knowledge on early warning & public communication for wildfires.", coords:[46.9734,7.4803], entrance:[46.97349,7.47995], network_level:"International" },
+  { name:"WSL – Swiss Federal Institute for Forest, Snow and Landscape Research", website:"https://www.wsl.ch/en/about-wsl/locations/contact-and-how-to-get-there/", address:"Zürcherstrasse 111, 8903 Birmensdorf, Switzerland", img:"https://www.wsl.ch/etc.clientlibs/wsl/clientlibs/clientlib-site/resources/images/logo.svg", country:"Switzerland", type:"Research Institute", person:"—", role:"Wildfire risk research & tools", contribution:"Shares research and monitoring on wildfire risk & forecasting.", coords:[47.3589,8.4510], entrance:[47.35907,8.45086], network_level:"International" },
+  { name:"Canton of Ticino (knowledge exchange)", website:"https://www4.ti.ch/", address:"Piazza Governo 6, 6500 Bellinzona, Switzerland", img:"https://upload.wikimedia.org/wikipedia/commons/4/4f/Ticino_coat_of_arms.svg", country:"Switzerland", type:"Canton", person:"—", role:"Cantonal organization & wildfire practice", contribution:"Knowledge sharing on prevention, suppression & post-fire management.", coords:[46.1947,9.0222], entrance:[46.19486,9.02214], network_level:"International" },
+  { name:"Canton of Valais (knowledge exchange)", website:"https://www.vs.ch/", address:"Place de la Planta 3, 1950 Sion, Switzerland", img:"https://upload.wikimedia.org/wikipedia/commons/6/66/Wappen_Wallis_matt.svg", country:"Switzerland", type:"Canton", person:"—", role:"Cantonal organization & wildfire practice", contribution:"Knowledge sharing on prevention, suppression & post-fire management.", coords:[46.2337,7.3606], entrance:[46.23385,7.36070], network_level:"International" },
+  { name:"Canton of Graubünden (knowledge exchange)", website:"https://www.gr.ch/EN/Seiten/Contact.aspx", address:"Regierungsgebäude, Reichsgasse 35, 7001 Chur, Switzerland", img:"https://upload.wikimedia.org/wikipedia/commons/6/6f/Wappen_Graub%C3%BCnden_matt.svg", country:"Switzerland", type:"Canton", person:"—", role:"Cantonal organization & wildfire practice", contribution:"Knowledge sharing on prevention, suppression & post-fire management.", coords:[46.8484,9.5329], entrance:[46.84858,9.53276], network_level:"International" },
+
+  { name:"Farmahem (Regional Executing Agency – REA)", website:"https://www.farmahem.com.mk/", address:"Kičevska 1, 1060 Skopje, North Macedonia", img:"https://www.farmahem.com.mk/wp-content/uploads/2022/09/farmahem-logo.png", country:"North Macedonia", type:"REA", person:"Cvetan Nikolovski", role:"Programme execution & coordination", contribution:"Overall programme management, planning, M&E, facilitation & capacity development.", coords:[41.9962,21.4092], entrance:[41.99629,21.40904], network_level:"Regional" },
+  { name:"Regional Fire Monitoring Center (RFMC)", website:"http://www.rfmc.mk", address:"Rimska 11b, 1000 Skopje, North Macedonia", img:"https://www.rfmc.mk/images/rfmc-logo.jpg", country:"North Macedonia", type:"Regional Centre", person:"Nikola Nikolov", role:"Regional knowledge & coordination hub", contribution:"Coordinates WB activities, knowledge transfer, policy dialogue guidance.", coords:[41.9929,21.4301], entrance:[41.99301,21.42996], network_level:"Regional" },
+
+  { name:"[Ministry of Tourism & Environment]", website:"https://turizmi.gov.al/", address:"Blvd. Dëshmorët e Kombit 1, 1001 Tirana, Albania", img:"https://turizmi.gov.al/wp-content/uploads/2020/12/logo-ministria.svg", country:"Albania", type:"CPI / Ministry", person:"[CFP: Ylli Hoxha]", role:"[Country Partner Institution; Country Focal Point]", contribution:"[LFM policy & coordination]", coords:[41.3275,19.8187], entrance:[41.32764,19.81866], network_level:"CPI" },
+  { name:"[MAFWE – Ministry of Agriculture, Forestry and Water Economy]", website:"http://www.mzsv.gov.mk/", address:"Aminta III No. 2, 1000 Skopje, North Macedonia", img:"https://upload.wikimedia.org/wikipedia/commons/7/79/Coat_of_arms_of_North_Macedonia.svg", country:"North Macedonia", type:"CPI / Ministry", person:"[CFP: Jordan Zdravkovski]", role:"[Country Partner Institution; Country Focal Point]", contribution:"[LFM policy & strategy development]", coords:[41.9946,21.4270], entrance:[41.99472,21.42678], network_level:"CPI" },
+  { name:"[MAFRD – Ministry of Agriculture, Forestry and Rural Development]", website:"https://www.mbpzhr-ks.net/en/home", address:"Government Complex, 10000 Prishtina, Kosovo", img:"https://upload.wikimedia.org/wikipedia/commons/1/1f/Coat_of_arms_of_Kosovo.svg", country:"Kosovo", type:"CPI / Ministry", person:"[CFP: Tahir Ahmeti]", role:"[National liaison; LFM reporting & strategies]", contribution:"[Country Partner Institution; Country Focal Point]", coords:[42.6546,21.1596], entrance:[42.65473,21.15951], network_level:"CPI" },
+  { name:"[Ministry of Agriculture, Forestry & Water Management]", website:"https://www.gov.me/en/mpsv", address:"Rimski trg 46, 81000 Podgorica, Montenegro", img:"https://www.gov.me/assets/img/en-govme-logo.svg", country:"Montenegro", type:"CPI / Ministry", person:"[CFP: Milosav Anđelić]", role:"[National liaison; LFM coordination]", contribution:"[Country Partner Institution; Country Focal Point]", coords:[42.4413,19.2545], entrance:[42.44121,19.25465], network_level:"CPI" },
+  { name:"[Directorate of Forests – Ministry of Agriculture, Forestry and Water Management]", website:"https://www.srbija.gov.rs/", address:"Omladinskih brigada 1, 11070 Belgrade, Serbia", img:"https://upload.wikimedia.org/wikipedia/commons/f/f1/Coat_of_arms_of_Serbia_small.svg", country:"Serbia", type:"CPI / Ministry", person:"[CFP: Vladimir Nikolić]", role:"[National liaison; LFM policies]", contribution:"[Country Partner Institution; Country Focal Point]", coords:[44.8103,20.4104], entrance:[44.81046,20.41028], network_level:"CPI" },
+  { name:"[Ministry of Agriculture, Water Management & Forestry]", website:"https://fmpvs.gov.ba/en/homepage-eng/", address:"Hamdije Čemerlića 2, 71000 Sarajevo, Bosnia and Herzegovina", img:"https://fmpvs.gov.ba/wp-content/uploads/2020/06/logo-ministarstvo.png", country:"Bosnia and Herzegovina (FBiH)", type:"CPI / Ministry", person:"[CFP: Emir Caushević]", role:"[LFM policies & strategies]", contribution:"[Country Partner Institution; Country Focal Point]", coords:[43.85718,18.39091], entrance:[43.85725,18.39108], network_level:"CPI" },
+  { name:"[Ministry of Agriculture, Forestry & Water Management]", website:"https://vladars.rs/eng/vlada/ministries/MAFW/", address:"Trg Republike Srpske 1, 78000 Banja Luka, Bosnia and Herzegovina", img:"https://vladars.rs/PublishingImages/grb-rs.png", country:"Bosnia and Herzegovina (RS)", type:"CPI / Ministry", person:"[CFP: Slavko Stupar]", role:"[LFM strategies; liaison with REA/RFMC]", contribution:"[Country Partner Institution; Country Focal Point]", coords:[44.77246,17.19105], entrance:[44.77261,17.19078], network_level:"CPI" },
+
+  { name:"Protection and Rescue Directorate (PRD) – North Macedonia)", website:"https://dzs.gov.mk/", address:"Vasko Karangeleski 8, 1000 Skopje, North Macedonia", img:"https://upload.wikimedia.org/wikipedia/commons/5/59/Coat_of_arms_of_North_Macedonia.svg", country:"North Macedonia", type:"Civil Protection (CPS)", person:"—", role:"National civil protection authority", contribution:"Prevention, preparedness and response coordination; 112 integration.", coords:[41.98339,21.45687], entrance:[41.98346,21.45664], network_level:"CPS" },
+  { name:"Sector for Emergency Management (MoI) – Serbia", website:"https://www.mup.gov.rs/wps/portal/en", address:"Palace of Serbia, Bulevar Mihajla Pupina 2, 11070 Belgrade, Serbia", img:"https://upload.wikimedia.org/wikipedia/commons/f/f1/Coat_of_arms_of_Serbia_small.svg", country:"Serbia", type:"Civil Protection (CPS)", person:"—", role:"National coordination of emergency management and civil protection", contribution:"Risk assessment, preparedness & response; international cooperation.", coords:[44.8203,20.4278], entrance:[44.81995,20.42778], network_level:"CPS" },
+  { name:"Directorate for Protection & Rescue (MoI) – Montenegro", website:"https://www.gov.me/en/mup", address:"Ul. Jovana Tomaševića bb, 81000 Podgorica, Montenegro", img:"https://www.gov.me/assets/img/en-govme-logo.svg", country:"Montenegro", type:"Civil Protection (CPS)", person:"—", role:"National protection & rescue authority", contribution:"Preparedness/response coordination; risk reduction; cross-border cooperation.", coords:[42.4419,19.2589], entrance:[42.44177,19.25877], network_level:"CPS" },
+  { name:"National Civil Protection Agency (AKMC) – Albania", website:"https://akmc.gov.al/en/home/", address:"Rruga e Dibrës, Garnison Skënderbej, Bld 36, 1001 Tirana, Albania", img:"https://akmc.gov.al/wp-content/uploads/2021/03/cropped-logo-1-192x192.png", country:"Albania", type:"Civil Protection (CPS)", person:"—", role:"National civil protection agency (MoD)", contribution:"Disaster risk assessment, planning, coordination; 112 public info.", coords:[41.3320,19.8330], entrance:[41.33189,19.83288], network_level:"CPS" },
+  { name:"Federal Administration of Civil Protection (FUCZ) – FBiH", website:"https://www.fucz.gov.ba/", address:"Hamdije Čemerlića 2, 71000 Sarajevo, Bosnia and Herzegovina", img:"https://www.fucz.gov.ba/wp-content/uploads/2020/02/logo-fucz.png", country:"Bosnia and Herzegovina (FBiH)", type:"Civil Protection (CPS)", person:"[Stakeholder: Ramo Dautbašić]", role:"Preparedness & suppression", contribution:"Civil protection expertise; suppression coordination; early warning systems.", coords:[43.85718,18.39091], entrance:[43.85702,18.39074], network_level:"CPS" },
+  { name:"Republic Administration for Civil Protection – Republika Srpska", website:"https://www.vladars.net/", address:"Trg Republike Srpske 1, 78000 Banja Luka, Bosnia and Herzegovina", img:"https://vladars.rs/PublishingImages/grb-rs.png", country:"Bosnia and Herzegovina (RS)", type:"Civil Protection (CPS)", person:"—", role:"Entity-level civil protection (Republika Srpska)", contribution:"Risk assessment; preparedness & response; ops centres and district offices.", coords:[44.77246,17.19105], entrance:[44.77261,17.19078], network_level:"CPS" },
+
+  { name:"[Peer Educators Network (PEN) – CBC Grantee]", website:"https://ngo-pen.com/", address:"Str. Behije Dashi, 10000 Prishtina, Kosovo", img:"https://ngo-pen.com/wp-content/uploads/2021/09/logo-pen.png", country:"Kosovo", type:"CBC / NGO", person:"—", role:"[Community-based grantee]", contribution:"[Implements local LFM community projects & awareness]", coords:[42.6619,21.1545], entrance:[42.66198,21.15441], network_level:"CBC" },
+  { name:"[Biological Society “Dr. Sava Petrović” – CBC Grantee]", website:"https://www.facebook.com/bioloskodrustvo.nis/", address:"Niš, Serbia", img:"https://static.xx.fbcdn.net/rsrc.php/v3/yx/r/og8V99JVfno.png", country:"Serbia", type:"CBC / NGO", person:"—", role:"[Community-based grantee]", contribution:"[Local LFM pilots & community engagement]", coords:[43.3209,21.8958], entrance:[43.3209,21.8958], network_level:"CBC" },
+  { name:"[Association C.E.Z.A.R. – CBC Grantee]", website:"https://ug-cezar.com/", address:"Srbac, Bosnia and Herzegovina", img:"https://ug-cezar.com/wp-content/uploads/2020/09/CEZAR-logo.png", country:"Bosnia and Herzegovina (RS)", type:"CBC / NGO", person:"—", role:"[Local LFM community projects & youth engagement]", contribution:"[Community-based grantee]", coords:[45.0982,17.5183], entrance:[45.0982,17.5183], network_level:"CBC" },
+  { name:"[FEA – Forestry & Environmental Action]", website:"https://www.feasee.org/", address:"Podgaj 8, 71000 Sarajevo, Bosnia and Herzegovina", img:"https://www.feasee.org/wp-content/uploads/2023/01/fea-logo.svg", country:"Bosnia and Herzegovina (FBiH)", type:"CBC / NGO", person:"—", role:"[CBC grantee / partner in Eco-DRR]", contribution:"[Local pilots; awareness; cross-border activities]", coords:[43.8681,18.4055], entrance:[43.86818,18.40543], network_level:"CBC" },
+
+  { name:"University of Belgrade – Faculty of Forestry (Center for Forest Fire Research)", website:"https://www.sfb.bg.ac.rs/en/", address:"Kneza Višeslava 1, 11030 Belgrade, Serbia", img:"https://www.sfb.bg.ac.rs/wp-content/uploads/2021/02/Logo-EN.png", country:"Serbia", type:"University / Research", person:"Prof. Slobodan Milanović", role:"Scientific expertise & research", contribution:"Research on LFM, landscape & climate; practice–policy bridge.", coords:[44.7685,20.4436], entrance:[44.76864,20.44338], network_level:"Research" }
+];
+
+/* Icons per network level */
+const COLORS = {International:"#1f77b4",Regional:"#2ca02c",CPI:"#ff7f0e",CPS:"#d62728",CBC:"#9467bd",Research:"#17becf"};
+const SHAPES = {International:"circle",Regional:"square",CPI:"triangle",CPS:"diamond",CBC:"star",Research:"hex"};
+function svgShape(shape,color){
+  if(shape==="circle") return `<svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="10" fill="${color}" stroke="#fff" stroke-width="3"/></svg>`;
+  if(shape==="square") return `<svg viewBox="0 0 32 32" width="28" height="28"><rect x="7" y="7" width="18" height="18" rx="4" fill="${color}" stroke="#fff" stroke-width="3"/></svg>`;
+  if(shape==="triangle")return `<svg viewBox="0 0 32 32" width="28" height="28"><polygon points="16,5 27,27 5,27" fill="${color}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  if(shape==="diamond") return `<svg viewBox="0 0 32 32" width="28" height="28"><polygon points="16,4 28,16 16,28 4,16" fill="${color}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  if(shape==="star") return `<svg viewBox="0 0 32 32" width="28" height="28"><polygon points="16,3 20,12 30,12 22,18 25,27 16,21 7,27 10,18 2,12 12,12" fill="${color}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  if(shape==="hex") return `<svg viewBox="0 0 32 32" width="28" height="28"><polygon points="10,6 22,6 28,16 22,26 10,26 4,16" fill="${color}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+}
+function iconFor(level){
+  const color=COLORS[level]||"#444", shape=SHAPES[level]||"circle";
+  return L.divIcon({html:`<div>${svgShape(shape,color)}</div>`, className:"", iconSize:[28,28], iconAnchor:[14,14], popupAnchor:[0,-10]});
+}
+
+/* Legend */
+(function(){
+  const el=document.getElementById('legendRow');
+  ["International","Regional","CPI","CPS","CBC","Research"].forEach(level=>{
+    const svg=svgShape(SHAPES[level],COLORS[level]);
+    const d=document.createElement('div'); d.className="legend-item";
+    d.innerHTML=`<span class="svg-chip">${svg}</span><span>${level}</span>`; el.appendChild(d);
+  });
+})();
+
+/* Cluster overlays (not in layers box) */
+const clusterOpts={maxClusterRadius:60, spiderfyOnEveryZoom:false, showCoverageOnHover:false, removeOutsideVisibleBounds:true};
+const groups={
+  International:L.markerClusterGroup(clusterOpts).addTo(map),
+  Regional:L.markerClusterGroup(clusterOpts).addTo(map),
+  CPI:L.markerClusterGroup(clusterOpts).addTo(map),
+  CPS:L.markerClusterGroup(clusterOpts).addTo(map),
+  CBC:L.markerClusterGroup(clusterOpts).addTo(map),
+  Research:L.markerClusterGroup(clusterOpts).addTo(map)
+};
+
+/* Render & filter logic (add/remove from clusters) */
+const allMarkers=[]; const countrySet=new Set(); const typeSet=new Set();
+
+function popupHTML(f){
+  const img=f.img?`<img class="thumb" src="${f.img}" alt="HQ thumbnail" onerror="this.remove()">`:"";
+  return `<div class="popup">
+    <div class="type-badge">${f.type} · ${f.network_level}</div>
+    <h3 style="margin:4px 0 2px">${f.name}</h3>
+    <a class="link" href="${f.website}" target="_blank" rel="noopener">${f.website}</a>
+    ${img}
+    <div><strong>Address:</strong> ${f.address}</div>
+    <div><strong>Focal person:</strong> ${f.person||"—"}</div>
+    <div><strong>Role:</strong> ${f.role}</div>
+    <div><strong>Expected contribution:</strong> ${f.contribution}</div>
+  </div>`;
+}
+function latlng(f){ return (f.entrance && Array.isArray(f.entrance)) ? f.entrance : f.coords; }
+
+function initMarkers(){
+  Object.values(groups).forEach(g=>g.clearLayers());
+  allMarkers.length=0; countrySet.clear(); typeSet.clear();
+
+  data.forEach(f=>{
+    countrySet.add(f.country); typeSet.add(f.type);
+    const m=L.marker(latlng(f),{icon:iconFor(f.network_level)}).bindPopup(popupHTML(f));
+    allMarkers.push({marker:m, feature:f});
+    groups[f.network_level].addLayer(m); // start visible
+  });
+
+  buildFiltersOnce();
+  applyFilters();
+  const fg=L.featureGroup(allMarkers.map(x=>x.marker));
+  try{ map.fitBounds(fg.getBounds().pad(0.35)); }catch(e){}
+}
+
+/* Build filters with All toggles */
+function buildFiltersOnce(){
+  if(document.querySelector('.flt-country')) return;
+  const cg=document.getElementById('countryGroup'), tg=document.getElementById('typeGroup');
+
+  [...countrySet].sort().forEach(c=>{
+    const id='c_'+c.replace(/\W+/g,'_');
+    cg.insertAdjacentHTML('beforeend', `<label><input type="checkbox" class="flt-country" id="${id}" value="${c}" checked> ${c}</label>`);
+  });
+  [...typeSet].sort().forEach(t=>{
+    const id='t_'+t.replace(/\W+/g,'_');
+    tg.insertAdjacentHTML('beforeend', `<label><input type="checkbox" class="flt-type" id="${id}" value="${t}" checked> ${t}</label>`);
+  });
+
+  document.getElementById('allCountries').addEventListener('change', e=>{ setAll('.flt-country', e.target.checked); applyFilters(); });
+  document.getElementById('allTypes').addEventListener('change', e=>{ setAll('.flt-type', e.target.checked); applyFilters(); });
+
+  cg.addEventListener('change', ()=>{ syncAll('.flt-country','allCountries'); applyFilters(); });
+  tg.addEventListener('change', ()=>{ syncAll('.flt-type','allTypes'); applyFilters(); });
+}
+
+function setAll(selector, state){ document.querySelectorAll(selector).forEach(cb=>cb.checked=state); }
+function syncAll(selector, allId){
+  const boxes=[...document.querySelectorAll(selector)];
+  const all=boxes.every(x=>x.checked), none=boxes.every(x=>!x.checked);
+  const allBox=document.getElementById(allId);
+  allBox.indeterminate=!(all||none);
+  allBox.checked=all;
+}
+
+/* Apply filters by add/remove from clusters */
+function applyFilters(){
+  const selCountries=new Set([...document.querySelectorAll('.flt-country')].filter(x=>x.checked).map(x=>x.value));
+  const selTypes=new Set([...document.querySelectorAll('.flt-type')].filter(x=>x.checked).map(x=>x.value));
+  let visible=0;
+
+  allMarkers.forEach(({marker,feature})=>{
+    const show = selCountries.has(feature.country) && selTypes.has(feature.type);
+    const grp = groups[feature.network_level];
+    if(show){
+      if(!grp.hasLayer(marker)) grp.addLayer(marker);
+      visible++;
+    }else{
+      if(grp.hasLayer(marker)) grp.removeLayer(marker);
+    }
+  });
+  document.getElementById('countTotal').textContent = `${visible} orgs`;
+}
+
+/* Stats */
+function openStats(){
+  const selCountries=new Set([...document.querySelectorAll('.flt-country')].filter(x=>x.checked).map(x=>x.value));
+  const selTypes=new Set([...document.querySelectorAll('.flt-type')].filter(x=>x.checked).map(x=>x.value));
+  const byCountry={}, byType={}, byLevel={};
+  data.forEach(f=>{
+    if(!selCountries.has(f.country) || !selTypes.has(f.type)) return;
+    byCountry[f.country]=(byCountry[f.country]||0)+1;
+    byType[f.type]=(byType[f.type]||0)+1;
+    byLevel[f.network_level]=(byLevel[f.network_level]||0)+1;
+  });
+  const table=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td style="text-align:right">${v}</td></tr>`).join('');
+  const win=window.open('','lfmwb_stats','width=820,height=720');
+  if(!win) return alert('Pop-up blocked by the browser.');
+  win.document.body.innerHTML=`
+    <div style="font:14px system-ui,Arial;padding:14px">
+      <h2 style="margin:0 0 8px">LFMWB Stakeholders – Statistics</h2>
+      <p style="margin:0 0 10px;color:#444">Respects active filters.</p>
+      <div style="display:flex; gap:16px; flex-wrap:wrap">
+        <div style="flex:1 1 260px">
+          <h3>By Country</h3>
+          <table border="0" cellspacing="0" cellpadding="6" style="width:100%; border:1px solid #eee">
+            <thead><tr style="background:#fafafa"><th>Country</th><th style="text-align:right">Orgs</th></tr></thead>
+            <tbody>${table(byCountry)}</tbody>
+          </table>
+        </div>
+        <div style="flex:1 1 260px">
+          <h3>By Type</h3>
+          <table border="0" cellspacing="0" cellpadding="6" style="width:100%; border:1px solid #eee">
+            <thead><tr style="background:#fafafa"><th>Type</th><th style="text-align:right">Orgs</th></tr></thead>
+            <tbody>${table(byType)}</tbody>
+          </table>
+        </div>
+        <div style="flex:1 1 260px">
+          <h3>By Network Level</h3>
+          <table border="0" cellspacing="0" cellpadding="6" style="width:100%; border:1px solid #eee">
+            <thead><tr style="background:#fafafa"><th>Level</th><th style="text-align:right">Orgs</th></tr></thead>
+            <tbody>${table(byLevel)}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+document.getElementById('btnStats').addEventListener('click', openStats);
+
+/* init */
+initMarkers();
+</script>
+</body>
+</html>
